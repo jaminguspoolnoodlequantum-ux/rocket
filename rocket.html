@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rocket</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='85'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#090912;--surface:#12121f;--surface2:#1a1a2c;--line:#2b2b44;--line2:#3d3d63;
+  --ink:#eeedf8;--muted:#9795b3;--accent:#8e7dff;--accent2:#58d0ff;--bad:#ff9db8;--ok:#7de2b0;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);
+  background-image:radial-gradient(900px 500px at 50% -120px,#4a36c066,transparent 70%),radial-gradient(700px 400px at 100% 30%,#1d55b633,transparent 70%)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.wrap{width:min(1080px,100%);margin:0 auto;padding:0 20px 80px}
+
+/* Hero */
+.hero{padding:clamp(48px,9vh,96px) 0 34px;text-align:center}
+.brand{margin:0;font-size:clamp(54px,11vw,104px);font-weight:900;letter-spacing:-.055em;line-height:1;
+  background:linear-gradient(100deg,#fff 10%,#c3b6ff 45%,#58d0ff 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{margin:14px 0 30px;color:var(--muted);font-size:clamp(15px,2.4vw,18px)}
+.launcher{display:flex;align-items:center;gap:8px;width:min(680px,100%);margin:0 auto;padding:8px 8px 8px 18px;
+  border:1px solid var(--line2);border-radius:18px;background:#0f0f1ccc;backdrop-filter:blur(10px);transition:border-color .2s,box-shadow .2s}
+.launcher:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px #8e7dff26,0 12px 40px #5b45e033}
+.launcher svg{flex:none;color:var(--muted)}
+#urlInput{flex:1;min-width:0;padding:12px 4px;border:0;background:transparent;font-size:17px;outline:none}
+#urlInput::placeholder{color:#6d6b8c}
+.go-btn{flex:none;padding:12px 22px;border:0;border-radius:12px;font-weight:700;font-size:16px;color:#0b0820;
+  background:linear-gradient(100deg,#a89bff,#58d0ff);transition:transform .15s,filter .2s}
+.go-btn:hover{filter:brightness(1.08)}
+.go-btn:active{transform:scale(.97)}
+.opts{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:14px;color:var(--muted);font-size:14px;min-height:22px;flex-wrap:wrap}
+.opts label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.opts input{accent-color:#8e7dff;width:16px;height:16px}
+#message{margin:0;min-height:20px;font-size:14px}
+#message.err{color:var(--bad)}#message.ok{color:var(--ok)}
+
+/* Toolbar */
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 -20px;padding:14px 20px;
+  background:linear-gradient(#090912f2 70%,#09091200);backdrop-filter:blur(8px)}
+.bar h2{margin:0;font-size:22px;letter-spacing:-.02em;margin-right:auto}
+.count{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.search{display:flex;align-items:center;gap:8px;width:min(320px,100%);padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.search:focus-within{border-color:var(--accent)}
+.search svg{color:var(--muted);flex:none}
+#search{flex:1;min-width:0;padding:10px 0;border:0;background:transparent;outline:none;font-size:15px}
+.seg{display:flex;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.seg button{padding:7px 14px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--surface2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+
+/* Grid + cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:6px}
+.card{position:relative;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);
+  overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 74px;transition:border-color .2s,transform .2s}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(240px circle at var(--x,50%) var(--y,50%),#8e7dff26,transparent 70%)}
+.card:hover{border-color:var(--line2)}
+.card:hover::before{opacity:1}
+.av{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;font-weight:800;font-size:19px;color:#0b0820;
+  background:linear-gradient(135deg,hsl(var(--h) 85% 72%),hsl(calc(var(--h) + 50) 80% 62%))}
+.meta{min-width:0;flex:1}
+.nm{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs{display:block;margin-top:3px;color:var(--muted);font:12.5px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;gap:4px;position:relative}
+.ib{display:grid;place-items:center;width:36px;height:36px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);transition:background .15s,color .15s,border-color .15s}
+.ib:hover{background:var(--surface2);color:var(--ink);border-color:var(--line)}
+.ib.on{color:#ffd166}
+.ib.done{color:var(--ok);border-color:#7de2b055}
+.ib.launch{color:#0b0820;background:linear-gradient(100deg,#a89bff,#58d0ff)}
+.ib.launch:hover{filter:brightness(1.1);border-color:transparent;color:#0b0820}
+.empty{grid-column:1/-1;padding:44px 10px;text-align:center;color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:24px;z-index:80;max-width:calc(100% - 32px);transform:translate(-50%,16px);padding:11px 18px;border-radius:999px;
+  background:#201b45;border:1px solid var(--line2);box-shadow:0 10px 40px #0008;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media(prefers-reduced-motion:no-preference){
+  .hero>*{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+  .hero>*:nth-child(2){animation-delay:.07s}.hero>*:nth-child(3){animation-delay:.14s}.hero>*:nth-child(4){animation-delay:.2s}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+}
+@media(max-width:560px){
+  .launcher{padding-left:12px}.go-btn{padding:12px 16px}
+  .bar{gap:8px}.search{order:3;width:100%}.grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header class="hero">
+    <h1 class="brand">Rocket</h1>
+    <p class="tag">Paste a link. Pick a destination. Launch.</p>
+    <div class="launcher">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>
+      <input id="urlInput" type="text" inputmode="url" placeholder="Enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Destination URL">
+      <button id="launchButton" class="go-btn">Launch</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="cloak" checked> Open in an about:blank tab</label>
+      <p id="message" role="status" aria-live="polite"></p>
+    </div>
+  </header>
+
+  <div class="bar">
+    <h2>Destinations</h2>
+    <span class="count" id="count"></span>
+    <div class="seg" role="group" aria-label="Filter destinations">
+      <button id="fAll" aria-pressed="true">All</button>
+      <button id="fPin" aria-pressed="false">Pinned</button>
+    </div>
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search  ( / )" autocomplete="off" aria-label="Search destinations">
+    </label>
+  </div>
+  <main class="grid" id="grid"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const NAMED = [
+  ['Boba','https://ck.doremusiclessons.com/'],
+  ['Bull-33','https://bullpxbk.s3.amazonaws.com/index.svg'],
+  ['Fern','https://frnbk.s3.amazonaws.com/index.html'],
+  ['Cherri','https://cdn.jsdelivr.net/gh/cherriunblocked/svg@latest/index.svg'],
+  ['Astra','https://mwdpp.govt.hu/'],
+  ['Opium','https://opmf997.saintpauljinju.com/'],
+  ['Niche','https://nichestudies.govt.hu/'],
+  ['Anko','https://h118fb3.chloechu.com/'],
+  ['YukiOS','https://esm.sh/gh/Mtreasur0133-bit/yukiyukiyooo-m9o-1@main/yukiEDU-2.svg'],
+  ['Luna','https://luna.tribeoftwo.com/'],
+  ['Abstract','https://artemata.it/'],
+  ['Revault','https://bullbestyoutuber.solidaritysafaris.com/']
+];
+
+const MORE = `
+https://s3.amazonaws.com/glimstudy/index.html
+https://utopia.altolospilos.cl/
+https://space.altolospilos.cl/
+https://lunar.altolospilos.cl/
+https://auro.altolospilos.cl/
+https://cinera.altolospilos.cl/
+https://flver.altolospilos.cl/
+https://voya.altolospilos.cl/
+https://interstellar.altolospilos.cl/
+https://doge.altolospilos.cl/
+https://kite.gchospital.com.np/
+https://s3.amazonaws.com/strawberrii/index.html
+https://djz51oelf1hfk.cloudfront.net/
+https://s3.amazonaws.com/rooklearn/index.svg
+https://bullpxbk.s3.amazonaws.com/index.svg
+https://s3.amazonaws.com/studycove/index.svg
+https://bedroque.s3.amazonaws.com/index.html
+https://readingsets.s3.amazonaws.com/index.html
+https://s3.amazonaws.com/cleverlearning/study
+https://rawcdn.githack.com/apple-bonkers/67/0e9eb94fd9913155f8e01c42e4a3386a3addb84c/index.svg
+https://cdn.jsdelivr.net/gh/reeyuki/YukiOsSingleHtml@main/yukios.svg
+https://unpkg.com/classroomduck@1.1.4/index.html
+https://s3.amazonaws.com/ninolo/index.html
+https://daydreamx.pro/app/index.html
+https://ripspeak.thevoiceexchange.com/
+https://h118fb3.chloechu.com/
+https://haven-learning.dikpalkc.com.np/
+https://cdn.jsdelivr.net/npm/browselucide@latest/logo.svg#/
+https://cdn.xn--4k0b710b2to.xyz/
+https://quantil.jsdelivr.net/gh/lolration/svg/arctic.svg
+https://esm.sh/gh/lolration/repo@4860982/deserted.svg
+https://gcore.jsdelivr.net/gh/task4z/classroom-15x@main/images/0cf82c3f96/catclass/logo.svg
+https://cdn.jsdelivr.net/gh/PeteZah-G/PeteZahStaticDone@main/new.svg
+https://johnson-education.noopinionnetwork.com/
+https://s3.amazonaws.com/lightspeedfilters/index.html
+https://learninghelp.mindboggle.us/
+https://loft-kept8.naughtybaptistbrewery.com/@?tour=1
+https://arsenic.smartfoloo.space/
+https://mizumath.com/
+https://games.proll.dev/#home
+https://desm0slearning.vercel.app/static/
+https://edu.eggvena.eu/os
+https://cloaked.mannzur.xyz/
+https://ck.doremusiclessons.com/
+https://baseapi.amazingmath.style/
+https://s3.amazonaws.com/jacob-institute/index.html
+https://schools.codex-bot.com/view/9bfb51a8dcbae5ba.html
+https://bullespanol.veranda.co.id/
+https://dylanmc.site/
+https://s3.amazonaws.com/mathgrove/index.html
+https://s3.us-east-2.amazonaws.com/proudpickle41/index.html
+https://565.nis3.ro/
+https://lyra.bunkerscorp.com/
+https://unpkg.com/roxxie@2.1.9/index.html
+https://cdn.jsdelivr.net/gh/Onex558/p2p-svg-3@main/axiomsvg5-axiomsvg3-2001.svg
+https://cdn.jsdelivr.net/gh/nautilus-os/GUST@latest/svg/site.svg
+https://script.google.com/macros/s/AKfycbyG0g66WiTOMn_qHJKgcIz27ZglTdA9jqCmGQnpni9qDaIfXKXMsIc9OKVTwncTTxXu/exec?id=eFUc8n2407
+https://njdz.born2host.com/
+https://student-fa4393f10a.anko.lol/
+https://nbo.china.is/
+https://zodiac.dotcomindia.com/
+https://cdn.jsdelivr.net/gh/Obamalinkmaker/Ixl-Learing@main/froggies.svg?v=1
+https://fastly.jsdelivr.net/gh/linkgenrator/GameSitesFILES@main/xcloud.svg
+https://esm.sh/gh/linkgenrator/GameSitesFILES@14d4d1a/sigmagames.svg?raw
+https://cdn.jsdmirror.com/gh/linkgenrator/GameSitesFILES@main/UBZone.svg
+https://cdn.statically.io/gh/linuxfandudeguy/classwork-chemistry@a0d07aeb0448f123dc4e632b57fd9dcb226d7dbb/ixl.svg
+https://fastly.jsdelivr.net/gh/linkgenrator/GameSitesFILES@main/chillzone.svg
+https://cdn.jsdmirror.com/gh/linkgenrator/GameSitesFILES@main/Luminal.svg
+https://sbb.born2host.com/
+https://luna.tribeoftwo.com/
+https://achcroma.bagatz.com/
+https://reds.olneybaptist.org/
+https://sharp-bear11.reroblox.com/games
+https://3a7a82d4b58d.surge.sh/
+https://67b66e6e1501.surge.sh/
+https://26a27089105d.surge.sh/
+https://17a140e6b6df.surge.sh/
+https://s3.amazonaws.com/math/index.html
+https://20e4e7d5c738.surge.sh/
+https://std.silksky.com/
+https://sites.google.com/view/mathandschoolforlife/home?authuser=0
+https://sites.google.com/view/ima-raid-your-site-next/home?authuser=0
+https://sites.google.com/view/prohomework2z/
+https://sites.google.com/view/dominumnetworkv2-ma/
+https://sites.google.com/view/pi-26/%E2%84%8D
+https://sites.google.com/view/iktkiytktktk-hdhdhdh/
+https://sites.google.com/gwd50.org/kingstonhomework/home
+https://sites.google.com/view/slashpass/home
+https://sites.google.com/view/botulinum-/home
+https://sites.google.com/view/mojmail-ink/home
+https://sites.google.com/view/www-clever-com
+https://sites.google.com/view/unlockedjoy-site/home
+https://sites.google.com/view/fus3-bomb/page?authuser=0
+https://sites.google.com/view/bigjims/home?authuser=0
+https://sites.google.com/view/d3monzone/home?authuser=0
+https://sites.google.com/ottumwaschools.com/vybrixv3/-home-?authuser=0
+https://sites.google.com/view/ifyoureadthisurgayburgedu/home
+https://sites.google.com/view/arsenal-g4m3s/home
+https://sites.google.com/sd27j.net/xyz
+https://sites.google.com/view/seclipse
+https://sites.google.com/view/coffe-i-eat
+https://sites.google.com/view/v0idcore/home
+https://sites.google.com/view/anovaofficial/home?authuser=1
+https://sites.google.com/view/astg4-school
+https://sites.google.com/view/executeexe/home
+https://sites.google.com/view/ammonia-science
+https://sites.google.com/view/batcave-gaming/home
+https://dnrweqffuwjtx.cloudfront.net/gigga-io/
+https://sites.google.com/view/copyright-dragon-/
+https://sites.google.com/view/cookingwitjay-ultra
+https://sites.google.com/view/susanoosarcade
+https://sites.google.com/ottumwaschools.com/viewglobal/-?authuser=0
+https://sites.google.com/view/aurababyiscool/home
+https://sites.google.com/view/ventralstring/home?authuser=0
+https://sites.google.com/view/utilis/home
+https://sites.google.com/view/voxel-site
+https://sites.google.com/view/obscured-net/home
+https://sites.google.com/view/blockmelmao/home?authuser=0
+https://sites.google.com/rdale.org/subwaysurfhavefun
+https://sites.google.com/view/9-1project/home`.trim().split('\n');
+
+/* Build a readable label for links that have no hand-picked name */
+function labelFor(u){
+  const x = new URL(u), host = x.hostname.replace(/^www\./,'');
+  const p = x.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  let n;
+  if (host === 'sites.google.com') n = [...p].reverse().find(s => !/^(home|view|page)$/i.test(s) && !s.includes('.'));
+  else if (host.endsWith('.s3.amazonaws.com')) n = host.split('.')[0];
+  else if (/^s3[.-]/.test(host)) n = p[0];
+  else if (/jsdelivr|jsdmirror|esm\.sh|githack|statically/.test(host)) {
+    const f = p[p.length-1] || '';
+    n = /^(index|logo|site|new)\./i.test(f) ? (p.find(s => s.includes('@')) || p[1] || f).split('@')[0] : f.replace(/\.\w+$/,'');
+  }
+  else if (host === 'unpkg.com') n = p[0].split('@')[0];
+  else { const parts = host.split('.'); n = parts.length > 2 && !/^(cdn|www|app)$/.test(parts[0]) ? parts[0] : parts[parts.length > 2 ? 1 : 0]; }
+  n = (n || host).replace(/[-_]+/g,' ').trim();
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
+
+const norm = u => u.replace(/\/+$/,'').toLowerCase();
+const seen = new Set(), LINKS = [];
+for (const [name,url] of NAMED) { seen.add(norm(url)); LINKS.push({name,url}); }
+for (const url of MORE) { if (seen.has(norm(url))) continue; seen.add(norm(url)); LINKS.push({name:labelFor(url),url}); }
+
+const $ = id => document.getElementById(id);
+const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/* ---------- Storage (safe if blocked) ---------- */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let pins = new Set(store.get('rocket.pins', []));
+$('cloak').checked = store.get('rocket.cloak', true);
+$('cloak').addEventListener('change', e => store.set('rocket.cloak', e.target.checked));
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1600); }
+
+/* ---------- Copy (works on http, file:// and inside iframes) ---------- */
+function legacyCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly','');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try { ta.setSelectionRange(0, text.length); } catch {}
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
+async function copyText(text){
+  if (legacyCopy(text)) return true;
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch {}
+  return false;
+}
+
+/* ---------- Launching (window.open runs inside the click, so pop-up blockers allow it) ---------- */
+function normalizeUrl(raw){
+  let a = (raw || '').trim();
+  if (!a) return {error:'Enter a URL to launch.'};
+  if (!/^https?:\/\//i.test(a)) a = 'https://' + a;
+  try {
+    const u = new URL(a);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return {error:'Enter a full address, like example.com.'};
+    return {url:u.href};
+  } catch { return {error:'That is not a valid URL.'}; }
+}
+function setMsg(text, kind){ const m = $('message'); m.textContent = text; m.className = kind || ''; }
+function launch(raw){
+  const r = normalizeUrl(raw);
+  if (r.error) { setMsg(r.error, 'err'); return false; }
+  let tab;
+  if ($('cloak').checked) {
+    tab = window.open('about:blank', '_blank');
+    if (tab) {
+      try {
+        const f = tab.document.createElement('iframe');
+        f.src = r.url;
+        f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff';
+        tab.document.title = 'New Tab';
+        tab.document.body.style.cssText = 'margin:0;overflow:hidden';
+        tab.document.body.appendChild(f);
+      } catch { tab.location.href = r.url; }
+    }
+  } else {
+    tab = window.open(r.url, '_blank', 'noopener');
+  }
+  if (!tab && $('cloak').checked !== false) { setMsg('Your browser blocked the new tab. Allow pop-ups for this page and try again.', 'err'); return false; }
+  setMsg('Launched ' + new URL(r.url).host, 'ok');
+  return true;
+}
+$('launchButton').addEventListener('click', () => { if (!launch($('urlInput').value)) $('urlInput').focus(); });
+$('urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('launchButton').click(); });
+$('urlInput').addEventListener('input', () => setMsg(''));
+
+/* ---------- Destination grid ---------- */
+const ICON = {
+  copy:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+  check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  go:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+  star:on => '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>'
+};
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const hostOf = u => { try { return new URL(u).host; } catch { return u; } };
+let view = 'all';
+
+function makeCard({name,url}){
+  const el = document.createElement('div'); el.className = 'card'; el.dataset.url = url;
+  const av = document.createElement('div'); av.className = 'av'; av.style.setProperty('--h', hue(name)); av.textContent = (name.match(/[A-Za-z0-9]/) || ['•'])[0].toUpperCase();
+  const meta = document.createElement('div'); meta.className = 'meta';
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name; nm.title = name;
+  const hs = document.createElement('span'); hs.className = 'hs'; hs.textContent = hostOf(url); hs.title = url;
+  meta.append(nm, hs);
+  const acts = document.createElement('div'); acts.className = 'acts';
+  const on = pins.has(url);
+  acts.innerHTML =
+    '<button class="ib pin' + (on ? ' on' : '') + '" data-act="pin" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin ' : 'Pin ') + 'destination" title="' + (on ? 'Unpin' : 'Pin') + '">' + ICON.star(on) + '</button>' +
+    '<button class="ib" data-act="copy" aria-label="Copy link" title="Copy link">' + ICON.copy + '</button>' +
+    '<button class="ib launch" data-act="go" aria-label="Launch destination" title="Launch">' + ICON.go + '</button>';
+  el.append(av, meta, acts);
+  return el;
+}
+
+function render(){
+  const q = $('search').value.trim().toLowerCase();
+  let list = LINKS.filter(l => (!q || (l.name + ' ' + l.url).toLowerCase().includes(q)) && (view === 'all' || pins.has(l.url)));
+  list = [...list.filter(l => pins.has(l.url)), ...list.filter(l => !pins.has(l.url))];
+  const grid = $('grid'); grid.textContent = '';
+  const frag = document.createDocumentFragment();
+  list.forEach(l => frag.appendChild(makeCard(l)));
+  if (!list.length) {
+    const e = document.createElement('p'); e.className = 'empty';
+    e.textContent = view === 'pin' && !q ? 'Nothing pinned yet. Tap the star on a destination to keep it here.' : 'No destinations match “' + $('search').value.trim() + '”. Try a shorter search.';
+    frag.appendChild(e);
+  }
+  grid.appendChild(frag);
+  $('count').textContent = list.length + (list.length === 1 ? ' link' : ' links');
+}
+
+$('grid').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]'); if (!btn) return;
+  const card = btn.closest('.card'), url = card.dataset.url, name = card.querySelector('.nm').textContent;
+  const act = btn.dataset.act;
+  if (act === 'go') { launch(url) && toast('Launched ' + name); }
+  else if (act === 'pin') {
+    pins.has(url) ? pins.delete(url) : pins.add(url);
+    store.set('rocket.pins', [...pins]); render(); toast(pins.has(url) ? 'Pinned ' + name : 'Unpinned ' + name);
+  } else if (act === 'copy') {
+    const ok = await copyText(url);
+    if (ok) { btn.classList.add('done'); btn.innerHTML = ICON.check; toast('Copied ' + name); setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = ICON.copy; }, 1200); }
+    else { window.prompt('Copy this link (Ctrl+C, then Enter):', url); }
+  }
+});
+$('grid').addEventListener('pointermove', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const r = c.getBoundingClientRect(); c.style.setProperty('--x', (e.clientX - r.left) + 'px'); c.style.setProperty('--y', (e.clientY - r.top) + 'px');
+});
+
+function setView(v){ view = v; $('fAll').setAttribute('aria-pressed', v === 'all'); $('fPin').setAttribute('aria-pressed', v === 'pin'); render(); }
+$('fAll').addEventListener('click', () => setView('all'));
+$('fPin').addEventListener('click', () => setView('pin'));
+$('search').addEventListener('input', render);
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); $('search').focus(); }
+  if (e.key === 'Escape' && document.activeElement === $('search')) { $('search').value = ''; render(); $('search').blur(); }
+});
+render();
+
+/* ---------- Starfield (one canvas, paused when hidden) ---------- */
+const cv = $('stars'), ctx = cv.getContext && cv.getContext('2d');
+if (ctx) {
+  let W, H, stars = [];
+  const size = () => {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = cv.width = innerWidth * d; H = cv.height = innerHeight * d;
+    stars = Array.from({length: innerWidth < 600 ? 45 : 85}, () => ({x:Math.random()*W, y:Math.random()*H, r:(.5+Math.random()*1.3)*d, s:.4+Math.random()*1.2, o:Math.random()*6.28}));
+  };
+  const draw = t => {
+    ctx.clearRect(0,0,W,H); ctx.fillStyle = '#fff';
+    for (const s of stars) { ctx.globalAlpha = .15 + .5 * (.5 + .5 * Math.sin(t / 1100 * s.s + s.o)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); }
+    if (!reduceMotion && !document.hidden) requestAnimationFrame(draw);
+  };
+  addEventListener('resize', () => { size(); draw(0); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !reduceMotion) requestAnimationFrame(draw); });
+  size(); requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
